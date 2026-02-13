@@ -42,10 +42,17 @@ export default function LoginPage() {
         }),
       })
 
-      const data = await response.json()
+      let data
+      try {
+        data = await response.json()
+      } catch (parseError) {
+        console.error('[v0] Failed to parse response:', parseError)
+        throw new Error('Server returned invalid response. Please try again.')
+      }
 
       if (!response.ok) {
-        throw new Error(data.error || 'Login failed')
+        const errorMessage = typeof data?.error === 'string' ? data.error : 'Login failed'
+        throw new Error(errorMessage)
       }
       
       toast({
@@ -54,7 +61,15 @@ export default function LoginPage() {
       })
       router.push('/dashboard')
     } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : 'An error occurred'
+      let message = 'An error occurred'
+      
+      if (error instanceof Error) {
+        message = error.message
+      } else if (typeof error === 'string') {
+        message = error
+      }
+      
+      console.error('[v0] Login error:', error)
       setError(message)
       toast({
         title: "Login failed",

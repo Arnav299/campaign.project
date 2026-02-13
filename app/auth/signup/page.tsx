@@ -61,10 +61,17 @@ export default function SignUpPage() {
         }),
       })
 
-      const data = await response.json()
+      let data
+      try {
+        data = await response.json()
+      } catch (parseError) {
+        console.error('[v0] Failed to parse response:', parseError)
+        throw new Error('Server returned invalid response. Please try again.')
+      }
 
       if (!response.ok) {
-        throw new Error(data.error || 'Sign up failed')
+        const errorMessage = typeof data?.error === 'string' ? data.error : 'Sign up failed'
+        throw new Error(errorMessage)
       }
 
       toast({
@@ -77,8 +84,11 @@ export default function SignUpPage() {
       
       if (error instanceof Error) {
         message = error.message
+      } else if (typeof error === 'string') {
+        message = error
       }
       
+      console.error('[v0] Signup error:', error)
       setError(message)
       toast({
         title: "Sign up failed",
