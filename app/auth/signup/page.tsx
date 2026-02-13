@@ -27,7 +27,6 @@ export default function SignUpPage() {
 
   const handleSignUp = async (e: React.FormEvent) => {
     e.preventDefault()
-    const supabase = createClient()
     setIsLoading(true)
     setError(null)
 
@@ -44,17 +43,29 @@ export default function SignUpPage() {
     }
 
     try {
-      const { error } = await supabase.auth.signUp({
-        email,
-        password,
-        options: {
-          emailRedirectTo: `${window.location.origin}/auth/callback`,
-          data: {
-            email: email,
-          },
+      const response = await fetch('/auth/proxy', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
         },
+        body: JSON.stringify({
+          action: 'signUp',
+          email,
+          password,
+          options: {
+            emailRedirectTo: `${typeof window !== 'undefined' ? window.location.origin : ''}/auth/callback`,
+            data: {
+              email: email,
+            },
+          },
+        }),
       })
-      if (error) throw error
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(data.error || 'Sign up failed')
+      }
 
       toast({
         title: "Sign up successful",
@@ -62,7 +73,12 @@ export default function SignUpPage() {
       })
       router.push('/auth/signup-success')
     } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : 'An error occurred'
+      let message = 'An error occurred during sign up'
+      
+      if (error instanceof Error) {
+        message = error.message
+      }
+      
       setError(message)
       toast({
         title: "Sign up failed",

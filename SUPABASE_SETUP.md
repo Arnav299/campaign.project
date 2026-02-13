@@ -67,7 +67,7 @@ All required Supabase environment variables are automatically configured:
 5. Login with credentials
 
 ### Creating Campaigns
-```typescript
+\`\`\`typescript
 const response = await fetch('/api/campaigns', {
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
@@ -80,10 +80,10 @@ const response = await fetch('/api/campaigns', {
     end_date: '2024-09-30'
   })
 })
-```
+\`\`\`
 
 ### Creating Cohorts
-```typescript
+\`\`\`typescript
 const response = await fetch('/api/cohorts', {
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
@@ -97,10 +97,10 @@ const response = await fetch('/api/cohorts', {
     custom_columns: ['lifetime_value', 'purchase_frequency']
   })
 })
-```
+\`\`\`
 
 ### Tracking Analytics
-```typescript
+\`\`\`typescript
 const response = await fetch('/api/analytics', {
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
@@ -113,7 +113,7 @@ const response = await fetch('/api/analytics', {
     spend: 5000
   })
 })
-```
+\`\`\`
 
 ## Row Level Security (RLS)
 
@@ -134,9 +134,9 @@ To apply the migration:
 5. Run the query
 
 Or use the Supabase CLI:
-```bash
+\`\`\`bash
 supabase db push
-```
+\`\`\`
 
 ## Troubleshooting
 
