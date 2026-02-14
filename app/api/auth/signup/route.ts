@@ -1,5 +1,4 @@
-import { connectDB } from '@/lib/mongodb/connect'
-import User from '@/lib/mongodb/models/User'
+import { createUser } from '@/lib/database/users'
 import { createToken } from '@/lib/auth/jwt'
 import { NextRequest, NextResponse } from 'next/server'
 
@@ -22,31 +21,25 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Connect to MongoDB
-    await connectDB()
-
-    // Check if user already exists
-    const existingUser = await User.findOne({ email })
-    if (existingUser) {
+    // Validate email format
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+    if (!emailRegex.test(email)) {
       return NextResponse.json(
-        { error: 'Email already registered' },
+        { error: 'Please enter a valid email address' },
         { status: 400 }
       )
     }
 
-    // Create new user
-    const user = new User({
-      email,
-      password,
-      firstName: firstName || '',
-      lastName: lastName || '',
-    })
+    console.log('[v0] Creating user:', email)
 
-    await user.save()
+    // Create new user
+    const user = await createUser(email, password, firstName, lastName)
+
+    console.log('[v0] User created:', user.id)
 
     // Create JWT token
     const token = createToken({
-      userId: user._id.toString(),
+      userId: user.id,
       email: user.email,
     })
 
@@ -56,12 +49,11 @@ export async function POST(request: NextRequest) {
         success: true,
         message: 'User created successfully',
         user: {
-          id: user._id,
+          id: user.id,
           email: user.email,
           firstName: user.firstName,
           lastName: user.lastName,
         },
-        token,
       },
       { status: 201 }
     )

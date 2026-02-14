@@ -1,5 +1,4 @@
-import { connectDB } from '@/lib/mongodb/connect'
-import User from '@/lib/mongodb/models/User'
+import { getUserByEmail, verifyPassword } from '@/lib/database/users'
 import { createToken } from '@/lib/auth/jwt'
 import { NextRequest, NextResponse } from 'next/server'
 
@@ -15,11 +14,10 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Connect to MongoDB
-    await connectDB()
+    console.log('[v0] Login attempt for email:', email)
 
-    // Find user by email (need to select password field)
-    const user = await User.findOne({ email }).select('+password')
+    // Find user by email
+    const user = await getUserByEmail(email)
     
     if (!user) {
       return NextResponse.json(
@@ -29,7 +27,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Check password
-    const isPasswordValid = await user.comparePassword(password)
+    const isPasswordValid = await verifyPassword(user, password)
     
     if (!isPasswordValid) {
       return NextResponse.json(
@@ -38,9 +36,11 @@ export async function POST(request: NextRequest) {
       )
     }
 
+    console.log('[v0] Login successful for user:', user.id)
+
     // Create JWT token
     const token = createToken({
-      userId: user._id.toString(),
+      userId: user.id,
       email: user.email,
     })
 
@@ -50,12 +50,11 @@ export async function POST(request: NextRequest) {
         success: true,
         message: 'Login successful',
         user: {
-          id: user._id,
+          id: user.id,
           email: user.email,
           firstName: user.firstName,
           lastName: user.lastName,
         },
-        token,
       },
       { status: 200 }
     )
