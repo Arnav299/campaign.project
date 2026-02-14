@@ -1,28 +1,40 @@
-import { createClient } from '@/lib/supabase/server'
+import { connectDB } from '@/lib/mongodb/connect'
+import Cohort from '@/lib/mongodb/models/Cohort'
+import { verifyToken } from '@/lib/auth/jwt'
 import { NextRequest, NextResponse } from 'next/server'
 
 export async function GET(request: NextRequest) {
   try {
-    const supabase = await createClient()
-    const { data: { user }, error: authError } = await supabase.auth.getUser()
-
-    if (authError || !user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    const token = request.cookies.get('auth-token')?.value
+    
+    if (!token) {
+      return NextResponse.json(
+        { error: 'Unauthorized' },
+        { status: 401 }
+      )
     }
 
-    const { data, error } = await supabase
-      .from('cohorts')
-      .select('*')
-      .eq('user_id', user.id)
-      .order('created_at', { ascending: false })
+    const payload = verifyToken(token)
+    if (!payload) {
+      return NextResponse.json(
+        { error: 'Invalid token' },
+        { status: 401 }
+      )
+    }
 
-    if (error) throw error
+    await connectDB()
 
-    return NextResponse.json(data)
-  } catch (error) {
-    console.error('Error fetching cohorts:', error)
+    const cohorts = await Cohort.find({ userId: payload.userId })
+      .sort({ createdAt: -1 })
+
     return NextResponse.json(
-      { error: 'Failed to fetch cohorts' },
+      { success: true, data: cohorts },
+      { status: 200 }
+    )
+  } catch (error) {
+    console.error('[v0] Get cohorts error:', error)
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : 'Failed to fetch cohorts' },
       { status: 500 }
     )
   }
@@ -30,34 +42,54 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const supabase = await createClient()
-    const { data: { user }, error: authError } = await supabase.auth.getUser()
+    const token = request.cookies.get('auth-token')?.value
+    
+    if (!token) {
+      return NextResponse.json(
+        { error: 'Unauthorized' },
+        { status: 401 }
+      )
+    }
 
-    if (authError || !user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    const payload = verifyToken(token)
+    if (!payload) {
+      return NextResponse.json(
+        { error: 'Invalid token' },
+        { status: 401 }
+      )
     }
 
     const body = await request.json()
-    const { name, description, rules, custom_columns } = body
+    const { name, description, filters, customColumns } = body
 
-    const { data, error } = await supabase
-      .from('cohorts')
-      .insert({
-        user_id: user.id,
-        name,
-        description,
-        rules,
-        custom_columns,
-      })
-      .select()
+    if (!name) {
+      return NextResponse.json(
+        { error: 'Cohort name is required' },
+        { status: 400 }
+      )
+    }
 
-    if (error) throw error
+    await connectDB()
 
-    return NextResponse.json(data, { status: 201 })
-  } catch (error) {
-    console.error('Error creating cohort:', error)
+    const cohort = new Cohort({
+      userId: payload.userId,
+      name,
+      description: description || '',
+      filters: filters || [],
+      customColumns: customColumns || {},
+      size: 0,
+    })
+
+    await cohort.save()
+
     return NextResponse.json(
-      { error: 'Failed to create cohort' },
+      { success: true, data: cohort },
+      { status: 201 }
+    )
+  } catch (error) {
+    console.error('[v0] Create cohort error:', error)
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : 'Failed to create cohort' },
       { status: 500 }
     )
   }

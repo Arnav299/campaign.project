@@ -1,6 +1,5 @@
 'use client'
 
-import { createClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -30,13 +29,12 @@ export default function LoginPage() {
     setError(null)
 
     try {
-      const response = await fetch('/auth/proxy', {
+      const response = await fetch('/api/auth/login', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          action: 'signIn',
           email,
           password,
         }),

@@ -1,28 +1,42 @@
-import { createClient } from '@/lib/supabase/server'
+import { connectDB } from '@/lib/mongodb/connect'
+import Campaign from '@/lib/mongodb/models/Campaign'
+import { verifyToken } from '@/lib/auth/jwt'
 import { NextRequest, NextResponse } from 'next/server'
 
 export async function GET(request: NextRequest) {
   try {
-    const supabase = await createClient()
-    const { data: { user }, error: authError } = await supabase.auth.getUser()
-
-    if (authError || !user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    // Get token from cookie
+    const token = request.cookies.get('auth-token')?.value
+    
+    if (!token) {
+      return NextResponse.json(
+        { error: 'Unauthorized' },
+        { status: 401 }
+      )
     }
 
-    const { data, error } = await supabase
-      .from('campaigns')
-      .select('*')
-      .eq('user_id', user.id)
-      .order('created_at', { ascending: false })
+    const payload = verifyToken(token)
+    if (!payload) {
+      return NextResponse.json(
+        { error: 'Invalid token' },
+        { status: 401 }
+      )
+    }
 
-    if (error) throw error
+    await connectDB()
 
-    return NextResponse.json(data)
-  } catch (error) {
-    console.error('Error fetching campaigns:', error)
+    const campaigns = await Campaign.find({ userId: payload.userId })
+      .populate('cohortId')
+      .sort({ createdAt: -1 })
+
     return NextResponse.json(
-      { error: 'Failed to fetch campaigns' },
+      { success: true, data: campaigns },
+      { status: 200 }
+    )
+  } catch (error) {
+    console.error('[v0] Get campaigns error:', error)
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : 'Failed to fetch campaigns' },
       { status: 500 }
     )
   }
@@ -30,37 +44,56 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const supabase = await createClient()
-    const { data: { user }, error: authError } = await supabase.auth.getUser()
+    const token = request.cookies.get('auth-token')?.value
+    
+    if (!token) {
+      return NextResponse.json(
+        { error: 'Unauthorized' },
+        { status: 401 }
+      )
+    }
 
-    if (authError || !user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    const payload = verifyToken(token)
+    if (!payload) {
+      return NextResponse.json(
+        { error: 'Invalid token' },
+        { status: 401 }
+      )
     }
 
     const body = await request.json()
-    const { name, description, cohort_ids, budget, status, start_date, end_date } = body
+    const { name, description, cohortId, status, budget, startDate, endDate } = body
 
-    const { data, error } = await supabase
-      .from('campaigns')
-      .insert({
-        user_id: user.id,
-        name,
-        description,
-        cohort_ids,
-        budget,
-        status: status || 'draft',
-        start_date,
-        end_date,
-      })
-      .select()
+    if (!name) {
+      return NextResponse.json(
+        { error: 'Campaign name is required' },
+        { status: 400 }
+      )
+    }
 
-    if (error) throw error
+    await connectDB()
 
-    return NextResponse.json(data, { status: 201 })
-  } catch (error) {
-    console.error('Error creating campaign:', error)
+    const campaign = new Campaign({
+      userId: payload.userId,
+      name,
+      description: description || '',
+      cohortId: cohortId || null,
+      status: status || 'draft',
+      budget: budget || 0,
+      startDate: startDate || new Date(),
+      endDate: endDate || null,
+    })
+
+    await campaign.save()
+
     return NextResponse.json(
-      { error: 'Failed to create campaign' },
+      { success: true, data: campaign },
+      { status: 201 }
+    )
+  } catch (error) {
+    console.error('[v0] Create campaign error:', error)
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : 'Failed to create campaign' },
       { status: 500 }
     )
   }
